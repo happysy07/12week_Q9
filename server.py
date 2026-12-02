@@ -69,8 +69,8 @@ def geocode_city(city: str) -> dict:
 
 
 @mcp.tool
-def get_forecast(latitude: float, longitude: float) -> dict:
-    """좌표 기준 향후 3일간의 일별 날씨 예보(최고/최저 기온, 강수량)를 조회한다.
+def get_forecast(latitude: float, longitude: float, days: int = 3) -> dict:
+    """좌표 기준 향후 일별 날씨 예보(최고/최저 기온, 강수량)를 조회한다.
 
     사용 상황: 사용자가 특정 지역의 날씨, 기온, 비 소식을 물을 때.
     도시 이름만 아는 경우 geocode_city 결과의 latitude/longitude를 넣는다.
@@ -78,22 +78,25 @@ def get_forecast(latitude: float, longitude: float) -> dict:
     Args:
         latitude: 위도 (-90 ~ 90)
         longitude: 경도 (-180 ~ 180)
+        days: 예보 일수 (1~7, 선택 사항, 생략 시 3일)
 
     Returns:
         {"ok": True, "timezone", "days": [{"date", "temp_max_c", "temp_min_c", "precipitation_mm"}]}
         실패하면 {"ok": False, "error": "..."}.
     """
     try:
+        if not (1 <= days <= 7):
+            return _error("days는 1~7 사이여야 합니다.")
         bad = _check_coords(latitude, longitude)
         if bad:
             return bad
         data = _get(FORECAST_URL, {
             "latitude": latitude, "longitude": longitude,
             "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum",
-            "timezone": "auto", "forecast_days": 3,
+            "timezone": "auto", "forecast_days": days,
         })
         d = data["daily"]
-        days = [
+        result_days = [
             {
                 "date": d["time"][i],
                 "temp_max_c": d["temperature_2m_max"][i],
@@ -102,7 +105,7 @@ def get_forecast(latitude: float, longitude: float) -> dict:
             }
             for i in range(len(d["time"]))
         ]
-        return {"ok": True, "timezone": data.get("timezone"), "days": days}
+        return {"ok": True, "timezone": data.get("timezone"), "days": result_days}
     except Exception as e:
         return _error(f"get_forecast 실패: {type(e).__name__}: {e}")
 
